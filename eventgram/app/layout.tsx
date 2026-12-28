@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import BottomNav from "@/components/BottomNav";
 import BackButton from "@/components/BackButton";
+import HideOnScroll from "@/components/HideOnScroll";
 import RefreshButton from "@/components/RefreshButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         {children}
         <BottomNav />
+        <HideOnScroll />
         <Analytics />
       </body>
     </html>

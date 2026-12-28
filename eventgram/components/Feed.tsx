@@ -79,7 +79,7 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
                 <button key={d} className={cls} aria-pressed={date === d} onClick={() => setDate(d)}>
                   <span className="dw">{i === 0 ? "Today" : i === 1 ? "Tmrw" : p.dow}</span>
                   <span className="dn">{p.day}</span>
-                  <span className="dc">{counts[d] ? `${counts[d]} ev` : ""}</span>
+                  <span className="dc">{counts[d] ? <>{counts[d]}<span className="ev"> ev</span></> : ""}</span>
                 </button>
               );
             })}

@@ -329,3 +329,39 @@ fieldset.seg input { accent-color: #231815; }
 .clash li span { font-weight: 800; }
 .clash a { color: inherit; font-weight: 800; }
 .clash small { display: block; margin-top: 8px; }
+
+/* ── phones: a smaller header that slides away while scrolling down (see HideOnScroll) ── */
+@media (max-width: 719px) {
+  :root { --bar-h: calc(48.5px + env(safe-area-inset-top, 0px)); }
+  .brandbar { position: sticky; top: 0; z-index: 21; }
+  .bar { height: 46px; padding-block: 0; gap: 8px; }
+  .logo { font-size: 20.5px; }
+  .mode, .backbtn { width: 34px; height: 34px; }
+  .mode svg, .backbtn svg { width: 17px; height: 17px; }
+
+  .top { top: calc(var(--bar-h) - 1px); padding-top: 0; z-index: 22; }
+  /* search sits in the empty space beside the logo, and widens over it while typing */
+  .searchbar { position: absolute; top: -41px; left: 146px; right: 98px; margin: 0; padding: 0 10px; gap: 6px; border-width: 2px; box-shadow: 2px 2px 0 var(--shadow); transition: left .18s ease-out; }
+  .searchbar:focus-within, .searchbar:has(input:not(:placeholder-shown)) { left: 16px; }
+  .searchbar svg { width: 16px; height: 16px; }
+  .searchbar input { padding: 0; height: 28px; font-size: 16px; text-overflow: ellipsis; } /* 16px stops iPhones zooming in on tap */
+  .searchbar input::placeholder { font-size: 13px; }
+  .dates { gap: 6px; padding: 8px 6px 8px 2px; }
+  .day { width: 45px; border-width: 2px; border-radius: 11px; padding: 3px 0; box-shadow: 2px 2px 0 var(--shadow); }
+  .day .dw { font-size: 8.5px; letter-spacing: .03em; line-height: 1.2; }
+  .day .dn { font-size: 17px; line-height: 1.1; }
+  .day .dc { font-size: 9.5px; height: 11px; line-height: 11px; }
+  .day .ev { display: none; }
+  .day.all { width: 58px; }
+  .day.all .dn { font-size: 12px; line-height: 18.7px; padding-block: 0; }
+  .filters { gap: 6px; padding-bottom: 8px; }
+  .chip { border-width: 2px; padding-block: 4px; font-size: 12px; }
+  select.chip { flex: 1 1 0; min-width: 0; }
+  select.chip.club-sel { width: auto; }
+  .page { padding-top: 14px; }
+
+  .brandbar, .top, .nav { transition: transform .22s ease-out; }
+  html[data-bars="hidden"] .brandbar { transform: translateY(-110%); }
+  html[data-bars="hidden"] .top { transform: translateY(calc(-100% - var(--bar-h) - 6px)); }
+  html[data-bars="hidden"] body:not(:has(.cta-bar)) .nav { transform: translateY(110%); } /* event pages keep it: the Register bar sits on it */
+}
