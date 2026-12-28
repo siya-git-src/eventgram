@@ -25,8 +25,8 @@ export default function RefreshButton() {
       if (r.state === "done" && r.result.ok) {
         const n = r.result.added;
         toast(n ? `Up to date · ${n} new event${n === 1 ? "" : "s"}` : "Up to date · nothing new");
-      } else if (r.state === "done") {
-        toast("Couldn't reach EventHub right now. Try again in a bit.", 4000);
+      } else if (r.state === "done" || r.state === "failed") {
+        toast("Couldn't update from EventHub. Try again in a minute.", 4000);
       } else if (r.state === "fresh") {
         toast(r.minutesAgo < 1 ? "Already up to date (checked just now)" : `Already up to date (checked ${r.minutesAgo} min ago)`);
       } else if (r.state === "running") {

@@ -15,7 +15,7 @@ The database itself enforces these rules: a club login can only change its own c
 ## How the EventHub sync works
 
 - A small job on the server signs in to EventHub with **one** VIT account (set as a secret on Vercel), reads the event list and each event's page, and updates Eventgram.
-- It runs every morning (Vercel cron), and also whenever someone opens the feed and the last sync is over 3 hours old. You can also press **Sync now** on the owner page, and anyone can tap the **refresh** button (top right). To go easy on EventHub, refresh only asks EventHub once every 5 minutes; taps in between just reload the page.
+- It runs every morning (Vercel cron), and also whenever someone opens the feed and the last sync is over 3 hours old. You can also press **Sync now** on the owner page, and anyone can tap the **refresh** button (top right). To go easy on EventHub, taps within 30 seconds of the last sync just reload the page.
 - New events are added, changed ones updated, and upcoming events that disappear from EventHub are removed. If most events vanish at once (EventHub probably changed its site), it changes nothing and says so.
 - Only events open to VITians are shown. Past events are skipped.
 - If a club's **Name on EventHub** is set (e.g. `VITSOL`, as EventHub writes it under "Conducted By"), its events are put under that club automatically.
@@ -94,7 +94,7 @@ app/
   club/                     Club desk: list, edit event, add event
   owner/                    Clubs & sync (owner only) + server actions
   api/sync/                 Endpoint the daily cron calls
-  api/refresh/              Endpoint behind the header's refresh button (5-minute cooldown)
+  api/refresh/              Endpoint behind the header's refresh button (30-second cooldown)
 components/                 Cards, ticket poster, editor, owner panel, theme toggle…
 lib/eventhub/               EventHub sign-in, page reader, sync
 lib/                        Supabase clients, formatting, queries, types

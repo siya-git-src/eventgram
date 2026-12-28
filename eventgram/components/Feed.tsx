@@ -36,6 +36,10 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
     );
   }, [events, date, od, cat, club, q]);
 
+  // Upcoming first (soonest first), then everything that's already happened (latest first).
+  const upcoming = list.filter((e) => lastDay(e) >= today);
+  const past = list.filter((e) => lastDay(e) < today).reverse();
+
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
 
   function clear() {
@@ -53,7 +57,7 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
           <div className="dates" aria-label="Pick a date">
             <button className="day all press" aria-pressed={date === "all"} onClick={() => setDate("all")}>
               <span className="dw">All</span>
-              <span className="dn">Upcoming</span>
+              <span className="dn">Events</span>
               <span className="dc">{events.length}</span>
             </button>
             {days.map((d, i) => {
@@ -84,8 +88,8 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
 
       <main className="wrap wide page">
         <p className="count">
-          {date === "all" ? "What's on" : fmtDate(date)}
-          <small>{list.length} event{list.length === 1 ? "" : "s"}{od ? " · OD only" : ""}</small>
+          {date !== "all" ? fmtDate(date) : upcoming.length || !past.length ? "What's on" : "Past events"}
+          <small>{upcoming.length || !past.length ? `${upcoming.length} upcoming` : `${past.length} event${past.length === 1 ? "" : "s"}`}{od ? " · OD only" : ""}</small>
         </p>
         {syncedText && <p className="synced">{syncedText}</p>}
         {events.length === 0 ? (
@@ -100,9 +104,17 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
             <button className="ghost press" onClick={clear}>Clear filters</button>
           </div>
         ) : (
-          <div className="feed">
-            {list.map((e) => <EventCard key={e.id} e={e} today={today} />)}
-          </div>
+          <>
+            {upcoming.length > 0 && <div className="feed">{upcoming.map((e) => <EventCard key={e.id} e={e} today={today} />)}</div>}
+            {past.length > 0 && (
+              <>
+                {upcoming.length > 0 && (
+                  <p className="count pasthead">Past events<small>{past.length} event{past.length === 1 ? "" : "s"}</small></p>
+                )}
+                <div className="feed">{past.map((e) => <EventCard key={e.id} e={e} today={today} />)}</div>
+              </>
+            )}
+          </>
         )}
       </main>
     </>

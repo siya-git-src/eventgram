@@ -308,3 +308,5 @@ fieldset.seg input { accent-color: #231815; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%) rotate(-1.5deg); width: max-content; max-width: calc(100% - 32px); background: var(--accent); color: var(--accent-ink); border: 2.5px solid var(--java); padding: 9px 16px; border-radius: 16px; font-weight: 800; font-size: 14px; z-index: 60; box-shadow: 3px 3px 0 var(--java); text-align: center; }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+
+.pasthead { margin-top: 34px; }

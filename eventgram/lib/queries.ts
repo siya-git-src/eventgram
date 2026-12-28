@@ -19,6 +19,14 @@ export async function getRole() {
   return { supabase, user, isOwner: !!owner, club: (club as Club | null) ?? null };
 }
 
+/** Every event we have, past ones included. Newest dates first from the database, so the cap only ever drops the oldest. */
+export async function getAllEvents(): Promise<EventFull[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("events").select(EVENT_SELECT).order("event_date", { ascending: false }).limit(1000);
+  if (error) throw new Error(error.message);
+  return sortEvents((data ?? []) as unknown as EventFull[]);
+}
+
 export async function getUpcomingEvents(): Promise<EventFull[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -37,6 +45,7 @@ export async function getLastSync() {
     .from("sync_runs")
     .select("finished_at, ok, message, added, updated, removed")
     .not("finished_at", "is", null)
+    .eq("ok", true) // only syncs that worked count as "updated"
     .order("finished_at", { ascending: false })
     .limit(1)
     .maybeSingle();

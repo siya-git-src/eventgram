@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import Feed from "@/components/Feed";
 import { todayIST } from "@/lib/format";
-import { getLastSync, getUpcomingEvents } from "@/lib/queries";
+import { getLastSync, getAllEvents } from "@/lib/queries";
 import { syncIfStale } from "@/lib/eventhub/sync";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ function ago(iso: string): string {
 }
 
 export default async function Home() {
-  const [events, last] = await Promise.all([getUpcomingEvents(), getLastSync()]);
+  const [events, last] = await Promise.all([getAllEvents(), getLastSync()]);
   // If the last EventHub sync is old, refresh in the background after this page is sent.
   after(() => syncIfStale().catch(() => {}));
   const syncedText = last ? `Updated from EventHub ${ago(last.finished_at)}` : null;

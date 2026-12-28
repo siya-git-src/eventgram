@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/format";
-import { EventHubLoginError, EventHubSession } from "./client";
+import { describeNetworkError, EventHubLoginError, EventHubSession } from "./client";
 import { cleanOrganiser, guessCategory, looksLikeLoginPage, parseDashboard, parseDetail } from "./parse";
 
 /** How often the feed refreshes on its own when people open it. */
@@ -9,10 +9,12 @@ const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 /** A run that started this recently and hasn't finished is still going; don't start another. */
 const RUNNING_FOR_MS = 10 * 60 * 1000;
 /** Event pages read per run. Keeps each run short and gentle on EventHub; the rest are read next run. */
-const DETAIL_BUDGET = 25;
+const DETAIL_BUDGET = 80;
 /** Re-read an event's own page once a day to pick up time and description changes. */
 const DETAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const PAUSE_MS = 400;
+const PAUSE_MS = 200;
+/** Stop reading event pages after this long, so the run always has time to save before the server cuts it off at 60 s. */
+const DETAIL_TIME_MS = 35 * 1000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -44,6 +46,20 @@ export async function syncIfStale(): Promise<void> {
   await runSync();
 }
 
+/**
+ * Older syncs saved everything after "Conducted By", including the sync account's own team list, as the organiser.
+ * Cut those down to the organiser's name. Runs before EventHub is contacted, so it works even when EventHub is down.
+ */
+async function cleanSavedNames(admin: ReturnType<typeof createAdminClient>): Promise<void> {
+  const { data } = await admin.from("events").select("id,eh_conducted_by").eq("source", "eventhub");
+  for (const r of (data ?? []) as { id: string; eh_conducted_by: string | null }[]) {
+    const name = cleanOrganiser(r.eh_conducted_by ?? null);
+    if (name === (r.eh_conducted_by ?? null)) continue;
+    const { error } = await admin.from("events").update({ eh_conducted_by: name }).eq("id", r.id);
+    if (error) throw new Error(error.message);
+  }
+}
+
 type Deps = { admin?: ReturnType<typeof createAdminClient>; hub?: EventHubSession; today?: string };
 
 export async function runSync(deps: Deps = {}): Promise<SyncResult> {
@@ -61,6 +77,8 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
   }
 
   try {
+    await cleanSavedNames(admin);
+    const started = Date.now();
     const hub = deps.hub ?? new EventHubSession();
     const dashboard = await hub.login(username, password);
     const { events: listed, unreadable } = parseDashboard(dashboard);
@@ -104,7 +122,7 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
       const needDetail = !!x.eid && last(x) >= today && stale;
       let detail = null;
       if (needDetail) {
-        if (detailsRead < DETAIL_BUDGET) {
+        if (detailsRead < DETAIL_BUDGET && Date.now() - started < DETAIL_TIME_MS) {
           if (detailsRead > 0) await sleep(PAUSE_MS);
           let html = await hub.eventPage(x.eid!);
           if (looksLikeLoginPage(html)) {
@@ -189,17 +207,20 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
   } catch (e) {
     const msg = e instanceof EventHubLoginError
       ? "EventHub didn't accept the sync account's username or password. Update EVENTHUB_USERNAME / EVENTHUB_PASSWORD on the server."
-      : `Sync stopped: ${e instanceof Error ? e.message : String(e)}`;
+      : `Sync stopped: ${describeNetworkError(e)}`;
     return finish({ ok: false, message: msg, added: 0, updated: 0, removed: 0 });
   }
 }
 
-/** Anyone can tap refresh, but EventHub is only asked once every few minutes (it's your account doing the asking). */
-const REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
+/** Every tap on refresh reads all of EventHub, except taps within a few seconds of the last one (it's your account doing the asking). */
+const REFRESH_COOLDOWN_MS = 30 * 1000;
+/** Same after a failed try, so a wrong password can't be sent over and over. */
+const RETRY_COOLDOWN_MS = 30 * 1000;
 
 export type RefreshResult =
   | { state: "running" }
   | { state: "fresh"; minutesAgo: number }
+  | { state: "failed" }
   | { state: "done"; result: SyncResult }
   | { state: "off" };
 
@@ -211,7 +232,9 @@ export async function syncOnRequest(): Promise<RefreshResult> {
   const now = Date.now();
   if ((last ?? []).some((r) => !r.finished_at && now - new Date(r.started_at).getTime() < RUNNING_FOR_MS)) return { state: "running" };
   const recent = (last ?? []).find((r) => r.finished_at);
-  if (recent && now - new Date(recent.finished_at!).getTime() < REFRESH_COOLDOWN_MS) {
+  const since = recent ? now - new Date(recent.finished_at!).getTime() : Infinity;
+  if (recent && !recent.ok && since < RETRY_COOLDOWN_MS) return { state: "failed" };
+  if (recent?.ok && since < REFRESH_COOLDOWN_MS) {
     return { state: "fresh", minutesAgo: Math.floor((now - new Date(recent.finished_at!).getTime()) / 60000) };
   }
   return { state: "done", result: await runSync({ admin }) };

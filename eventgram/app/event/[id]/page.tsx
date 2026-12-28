@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import EventMedia from "@/components/EventMedia";
 import RegisterLink from "@/components/RegisterLink";
 import SaveButton from "@/components/SaveButton";
-import { CATEGORIES, clubAvatar, clubName, deadlineInfo, fmtDate, initials, mediaUrl, odState, odTimes, sortedMedia, todayIST, whenText } from "@/lib/format";
+import { CATEGORIES, clubAvatar, clubName, deadlineInfo, fmtDate, initials, lastDay, mediaUrl, odState, odTimes, sortedMedia, todayIST, whenText } from "@/lib/format";
 import { getRole } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { EVENT_SELECT, type EventFull } from "@/lib/types";
@@ -43,12 +43,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const club = clubName(e);
   const od = odState(e);
   const dl = deadlineInfo(e, today);
+  const over = lastDay(e) < today;
   const h = await headers();
   const pageUrl = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}/event/${e.id}`;
   const canEdit = role.isOwner || (role.club && (e.club_id === role.club.id || !e.club_id));
 
   return (
-    <main className="wrap page detail has-cta">
+    <main className={"wrap page detail" + (over ? "" : " has-cta")}>
       <div className="cardhead" style={{ padding: 0, background: "none", border: 0 }}>
         <span className="avatar" style={clubAvatar(club)}>{initials(club)}</span>
         <span className="clubname">{club}</span>
@@ -101,11 +102,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         <CalendarButton eventId={e.id} googleUrl={googleCalendarUrl(e, pageUrl)} hasDeadline={!!e.deadline && dl.kind === "open"} />
         {canEdit && <Link className="ghost press" href={`/club/events/${e.id}`}>Edit as club</Link>}
       </div>
-      <div className="card" style={{ boxShadow: "none" }}><ClosesBand e={e} today={today} /></div>
-      <p className="tip">Tapping Register copies the event name, so you can paste it into EventHub&apos;s search after signing in.</p>
-      <div className="cta-bar">
+      <div className="card" style={{ boxShadow: "none" }}>{over ? <div className="closes over"><span>Event</span><b>Already happened</b></div> : <ClosesBand e={e} today={today} />}</div>
+      {!over && <p className="tip">Tapping Register copies the event name, so you can paste it into EventHub&apos;s search after signing in.</p>}
+      {!over && <div className="cta-bar">
         <div className="wrap"><RegisterLink title={e.title} /></div>
-      </div>
+      </div>}
     </main>
   );
 }

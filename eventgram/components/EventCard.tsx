@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CATEGORIES, clubName, deadlineInfo, fmtDate, fmtDateRange, fmtTime, odState, odTimes, vitiansCanJoin } from "@/lib/format";
+import { CATEGORIES, clubName, deadlineInfo, fmtDate, fmtDateRange, fmtTime, lastDay, odState, odTimes, vitiansCanJoin } from "@/lib/format";
 import type { EventFull } from "@/lib/types";
 import EventMedia from "./EventMedia";
 import RegisterLink from "./RegisterLink";
@@ -29,6 +29,7 @@ export function ClosesBand({ e, today, compact = false }: { e: Pick<EventFull, "
 /** Small card, two per row on phones. `preview` renders it without links or buttons (used on the club desk). */
 export default function EventCard({ e, today, preview = false }: { e: EventFull; today: string; preview?: boolean }) {
   const club = clubName(e);
+  const over = lastDay(e) < today;
   const c = CATEGORIES[e.category] ?? CATEGORIES.other;
   const od = odState(e) === "yes";
   const hasPoster = e.media?.some((m) => m.kind === "poster");
@@ -54,11 +55,11 @@ export default function EventCard({ e, today, preview = false }: { e: EventFull;
           <div className="cactions">
             <SaveButton eventId={e.id} compact />
             <ShareButton eventId={e.id} text={shareText(e)} compact />
-            <RegisterLink title={e.title} label="Register" className="reg press sm" />
+            {!over && <RegisterLink title={e.title} label="Register" className="reg press sm" />}
           </div>
         )}
       </div>
-      <ClosesBand e={e} today={today} compact />
+      {over ? <div className="closes over small"><span>Event</span><b>Ended</b></div> : <ClosesBand e={e} today={today} compact />}
     </article>
   );
 }
