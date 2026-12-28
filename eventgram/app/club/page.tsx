@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ClubDesk from "@/components/ClubDesk";
+import { claimEvents } from "@/lib/claim";
 import { sortEvents, todayIST } from "@/lib/format";
 import { getRole } from "@/lib/queries";
 import { EVENT_SELECT, type EventFull } from "@/lib/types";
@@ -21,9 +22,10 @@ export default async function ClubHome() {
     );
   }
 
+  if (!isOwner && club) await claimEvents(club).catch(() => {}); // pick up anything new from EventHub first
   let query = supabase.from("events").select(EVENT_SELECT).or(`event_date.gte.${todayIST()},end_date.gte.${todayIST()}`).order("event_date").limit(500);
-  // A club sees its own events plus EventHub events no club has claimed yet.
-  if (!isOwner && club) query = query.or(`club_id.eq.${club.id},club_id.is.null`);
+  // A club sees its own events and nothing else.
+  if (!isOwner && club) query = query.eq("club_id", club.id);
   const { data } = await query;
   const events = sortEvents((data ?? []) as unknown as EventFull[]);
 
@@ -32,17 +34,17 @@ export default async function ClubHome() {
       <section className="desk">
         <h1 className="deskh">Club <span>desk</span></h1>
         <p className="hint">
-          Events come in from EventHub on their own. Find yours and add what EventHub leaves out: OD details, timings, a hook line, highlights,
-          posters, reels and your Insta post. It goes live on the feed straight away.
+          Events and posters come in from EventHub on their own. Open one to add what EventHub leaves out: OD, timings, when registration closes, a contact number and highlights.
+          It goes live on the feed straight away.
         </p>
         <div className="whoami">
-          <span>{isOwner ? <>Logged in as the <b>owner</b> · you can edit every event</> : <>Logged in as <b>{club!.name}</b></>}</span>
+          <span>{isOwner ? <>Logged in as the <b>owner</b> · you see every club&apos;s events</> : <>Logged in as <b>{club!.name}</b></>}</span>
           <span className="actions">
             {isOwner && <Link className="ghost press" href="/owner">Clubs &amp; sync</Link>}
             <form action="/auth/signout" method="post"><button className="ghost press">Log out</button></form>
           </span>
         </div>
-        <ClubDesk events={events} />
+        <ClubDesk events={events} own={isOwner ? null : club!.name} />
         <Link className="ghost press" href="/club/events/new" style={{ alignSelf: "flex-start" }}>Event not on EventHub? Add it here</Link>
       </section>
     </main>

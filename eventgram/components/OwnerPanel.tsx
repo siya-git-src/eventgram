@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createClub, deleteClub, resetClubPassword, syncNow, updateClub, type ActionResult } from "@/app/owner/actions";
+import { ALL_CLUBS, usualCategory } from "@/lib/clubs";
 import { CATEGORIES } from "@/lib/format";
 import type { Category, Club } from "@/lib/types";
 
@@ -113,8 +114,9 @@ export default function OwnerPanel({ clubs, eventCounts, runs, syncReady }: {
         <div className="grid2">
           <label className="field" htmlFor="c-name">
             Club name
-            <input id="c-name" value={form.name} maxLength={60} placeholder="e.g. Coding Club"
-              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value, username: p.username && p.username !== suggestUsername(p.name) ? p.username : suggestUsername(e.target.value) }))} />
+            <datalist id="vit-clubs">{ALL_CLUBS.map((n) => <option key={n} value={n} />)}</datalist>
+            <input id="c-name" list="vit-clubs" autoComplete="off" value={form.name} maxLength={100} placeholder="Start typing, then pick it from the list"
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value, category: usualCategory(e.target.value) ?? p.category, username: p.username && p.username !== suggestUsername(p.name) ? p.username : suggestUsername(e.target.value) }))} />
           </label>
           <label className="field" htmlFor="c-user">
             Username

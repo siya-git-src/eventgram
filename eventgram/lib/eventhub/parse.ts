@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { usualCategory } from "@/lib/clubs";
 import type { Category } from "@/lib/types";
 
 /** One event as it appears on EventHub's dashboard (the page right after signing in). */
@@ -148,15 +149,27 @@ export function openToVitians(openTo: string): boolean {
   return openTo.split("/").some((p) => p.trim().toLowerCase() === "vitian");
 }
 
-/** First guess at a category from the event name; clubs can change it on the club desk. */
-export function guessCategory(title: string): Category {
-  const t = " " + title.toLowerCase() + " ";
-  const has = (words: string) => new RegExp(`\\b(${words})\\b`).test(t);
-  if (has("sports?|cricket|football|basketball|volleyball|badminton|chess|athletics|marathon|kabaddi|tournament|futsal|throwball")) return "sports";
-  if (has("hack\\w*|hackathon|code\\w*|coding|ai|ml|machine learning|data|robotics?|tech\\w*|design challenge|pitch\\w*|patent|startup|innovation|prompt|cyber\\w*|cloud|iot|blockchain")) return "tech";
-  if (has("workshop|training|value added|hands-?on|handson|bootcamp|course|certification|fdp|sttp")) return "workshop";
-  if (has("fest|festival|carnival|utsav|pro-?show")) return "fest";
-  if (has("game night|nss|blood|donation|awareness|wellness|mind balance|yoga|meditation|social")) return "social";
-  if (has("dance|music|rangoli|deepotsav|diwali|ramkatha|katha|chhath?|puja|drama|art|arts|film|poetry|cultural|garba|mun|debate|quiz|open mic")) return "cultural";
+const has = (text: string, words: string) => new RegExp(`\\b(${words})\\b`).test(text);
+const TECH_WORDS = "hack\\w*|code\\w*|coding|ai|ml|llm|dsa|ctf|machine learning|data|robot\\w*|ros|tech\\w*|design challenge|pitch\\w*|patent|startup|innovation|prompt|cyber\\w*|cloud|iot|blockchain|ethereum|web3|github|devops|software|programming|electronics?|quantum";
+
+/**
+ * Best guess at a category; clubs can change it on the club desk.
+ * Goes by the event's name first, then who runs it, then its description.
+ */
+export function guessCategory(title: string, description = "", organiser: string | null = null): Category {
+  const t = title.toLowerCase(), d = description.toLowerCase();
+  if (has(t, "conference|conclave|seminar|symposium|colloquium|workshops?|training|value added|vac\\d*|courses?|bootcamp|certification|fdp|sttp|faculty development|poster presentation|proficiency|guest lecture")) return "workshop";
+  if (has(t, "sports?|cricket|football|basketball|volleyball|badminton|chess|athletics|marathon|kabaddi|futsal|throwball")) return "sports";
+  if (has(t, "fest|festival|carnival|utsav|pro-?show")) return "fest";
+  if (has(t, "game night|nss|blood|donation|awareness|wellness|mind balance|yoga|meditation")) return "social";
+  if (has(t, "dance|music|rangoli|deepotsav|diwali|ramkatha|katha|chhath?|chhat|puja|drama|arts?|film|poetry|cultural|garba|mun|debate|open mic|painting")) return "cultural";
+  if (has(t, TECH_WORDS)) return "tech";
+  const usual = usualCategory(organiser);
+  if (usual) return usual;
+  if (has(d, "hackathon|coding|programming")) return "tech";
+  if (has(d, "conference|seminar|workshop|value added|course|training|programme|program")) return "workshop";
+  if (has(d, "tournament|cricket|football")) return "sports";
+  if (has(d, "cultural|dance|music|treasure hunt")) return "cultural";
+  if (has(d, TECH_WORDS)) return "tech";
   return "other";
 }

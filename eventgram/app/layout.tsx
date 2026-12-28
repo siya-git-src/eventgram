@@ -16,7 +16,8 @@ export const metadata: Metadata = {
   title: "Eventgram",
   description: "Every VIT event in one feed. Filter by date, club and OD, watch the reels, register on EventHub.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
+  appleWebApp: { capable: true, title: "Eventgram" },
 };
 
 export const viewport: Viewport = {

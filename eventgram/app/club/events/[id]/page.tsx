@@ -14,8 +14,8 @@ export default async function EditEvent({ params }: { params: Promise<{ id: stri
   const { data } = await supabase.from("events").select(EVENT_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
   const event = data as unknown as EventFull;
-  // Clubs can edit their own events and claim ones nobody has claimed.
-  if (!isOwner && event.club_id && event.club_id !== club!.id) redirect("/club");
+  // A club login only ever opens its own events.
+  if (!isOwner && event.club_id !== club!.id) redirect("/club");
 
   let clubs: Pick<Club, "id" | "name">[] = club ? [club] : [];
   if (isOwner) {

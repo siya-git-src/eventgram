@@ -1,4 +1,5 @@
 import { CATEGORIES, fmtTime, lastDay, mediaUrl, odState, parts, sortedMedia } from "@/lib/format";
+import PosterImg from "./PosterImg";
 import type { EventFull, EventRow } from "@/lib/types";
 
 type TicketFields = Pick<EventRow, "title" | "category" | "event_date" | "start_time" | "fee"> & { end_date?: string | null };
@@ -36,8 +37,10 @@ export default function EventMedia({ e, full = false, compact = false }: { e: Ev
   const items = [...sortedMedia(e.media, "poster"), ...sortedMedia(e.media, "reel")];
   const shown = full ? items : items.slice(0, 1);
   const od = odState(e) === "yes";
+  // On its own page a single poster sets the shape of the frame, so all of it shows.
+  const natural = full && shown.length === 1 && shown[0].kind === "poster";
   return (
-    <div className={"frame" + (compact ? " compact" : "")}>
+    <div className={"frame" + (compact ? " compact" : "") + (natural ? " natural" : "")}>
       {od && <div className="badges"><OdSticker /></div>}
       {shown.length === 0 ? (
         <Ticket e={e} />
@@ -47,12 +50,11 @@ export default function EventMedia({ e, full = false, compact = false }: { e: Ev
           <div className="carousel">
             {shown.map((m) =>
               m.kind === "poster" ? (
-                // The whole poster always shows; a blurred copy fills any space around it.
                 <span key={m.id} className="poster">
+                  {/* Several items share one frame shape: a blurred copy fills any space around the poster. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="posterbg" src={mediaUrl(m.path)} alt="" aria-hidden="true" loading="lazy" />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="posterfg" src={mediaUrl(m.path)} alt={`${e.title} poster`} loading="lazy" />
+                  {full && !natural && <img className="posterbg" src={mediaUrl(m.path)} alt="" aria-hidden="true" loading="lazy" />}
+                  <PosterImg src={mediaUrl(m.path)} alt={`${e.title} poster`} />
                 </span>
               ) : (
                 <video key={m.id} src={mediaUrl(m.path) + "#t=0.1"} preload="metadata" playsInline muted controls={full} aria-label={`${e.title} reel`} />

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { clubName, odState, parts } from "@/lib/format";
+import { clubName, odState, parts, whenText } from "@/lib/format";
 import type { EventFull } from "@/lib/types";
 
 function Status({ e }: { e: EventFull }) {
@@ -12,7 +12,7 @@ function Status({ e }: { e: EventFull }) {
   return <span className="st need">Needs OD info</span>;
 }
 
-export default function ClubDesk({ events }: { events: EventFull[] }) {
+export default function ClubDesk({ events, own }: { events: EventFull[]; own: string | null }) {
   const [q, setQ] = useState("");
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -27,7 +27,7 @@ export default function ClubDesk({ events }: { events: EventFull[] }) {
         {need > 0 && <span className="needcount">{need} need OD info</span>}
       </div>
       {list.length === 0 ? (
-        <p className="hint">{events.length ? "No events match. Check the spelling, or add it below if it isn't on EventHub yet." : "No upcoming events yet. They appear after the next EventHub sync."}</p>
+        <p className="hint">{events.length ? "No events match. Check the spelling, or add it below if it isn't on EventHub yet." : own ? `${own} has no upcoming events on EventHub. New ones show up here once they're added there.` : "No upcoming events yet. They appear after the next EventHub sync."}</p>
       ) : (
         <ul className="picklist">
           {list.map((e) => {
@@ -38,7 +38,7 @@ export default function ClubDesk({ events }: { events: EventFull[] }) {
                   <span className="pdate"><b>{p.day}</b>{p.month}</span>
                   <span className="ptext">
                     <span className="pt">{e.title}</span>
-                    <span className="pc">{e.club ? e.club.name : e.eh_conducted_by ? `${e.eh_conducted_by} · not claimed yet` : "Not claimed by a club yet"}</span>
+                    <span className="pc">{own ? whenText(e) : e.club ? e.club.name : e.eh_conducted_by ? `${e.eh_conducted_by} · no club login yet` : "No club listed"}</span>
                   </span>
                   <Status e={e} />
                 </Link>

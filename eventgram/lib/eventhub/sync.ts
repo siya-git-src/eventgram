@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isClubsEvent } from "@/lib/claim";
 import { isEventHubPoster, todayIST } from "@/lib/format";
 import { describeNetworkError, EventHubLoginError, EventHubSession } from "./client";
 import { describeSources, pickPosters, postersOn, type Poster } from "./poster";
@@ -24,6 +25,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export type SyncResult = { ok: boolean; message: string; added: number; updated: number; removed: number };
 
 type Existing = {
+  category: string;
   id: string; eventhub_eid: string; club_id: string | null; title: string; event_date: string; end_date: string | null; venue: string;
   fee: number; open_to: string | null; team_size: string | null; start_time: string | null; description: string;
   eh_conducted_by: string | null; eh_detail_at: string | null; media: { id: string; path: string }[] | null;
@@ -131,18 +133,16 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
 
     const [{ data: existingRows, error: exErr }, { data: clubs }] = await Promise.all([
       admin.from("events")
-        .select("id,eventhub_eid,club_id,title,event_date,end_date,venue,fee,open_to,team_size,start_time,description,eh_conducted_by,eh_detail_at,media:event_media(id,path)")
+        .select("id,category,eventhub_eid,club_id,title,event_date,end_date,venue,fee,open_to,team_size,start_time,description,eh_conducted_by,eh_detail_at,media:event_media(id,path)")
         .eq("source", "eventhub"),
-      admin.from("clubs").select("id, eventhub_names"),
+      admin.from("clubs").select("id, name, eventhub_names"),
     ]);
     if (exErr) throw new Error(exErr.message);
     const existing = new Map((existingRows as Existing[] ?? []).map((r) => [r.eventhub_eid, r]));
 
     // Match EventHub's "Conducted By" (e.g. "VITSOL") to a club the owner set up.
     const clubFor = (conductedBy: string | null) => {
-      if (!conductedBy) return null;
-      const key = conductedBy.trim().toLowerCase();
-      const hit = (clubs ?? []).find((c) => (c.eventhub_names as string[]).some((n) => n.trim().toLowerCase() === key));
+      const hit = (clubs ?? []).find((c) => isClubsEvent(c as { name: string; eventhub_names: string[] }, conductedBy));
       return hit ? (hit.id as string) : null;
     };
 
@@ -201,21 +201,22 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
         toInsert.push({
           source: "eventhub",
           eventhub_eid: x.key,
-          category: guessCategory(x.title),
+          category: guessCategory(x.title, detail?.description, detail?.conductedBy),
           club_id: clubFor(detail?.conductedBy ?? null),
           description: "",
           last_seen_at: nowIso,
           ...base,
         });
       } else {
-        const changed =
+        const category = guessCategory(x.title, detail?.description ?? ex.description, detail?.conductedBy ?? ex.eh_conducted_by);
+        const changed = category !== ex.category ||
           ex.title !== base.title || ex.event_date !== base.event_date || (ex.end_date ?? null) !== base.end_date || ex.venue !== base.venue || ex.fee !== base.fee ||
           (ex.open_to ?? null) !== base.open_to || (ex.team_size ?? null) !== base.team_size ||
           (detail && ((detail.time && (ex.start_time ?? "").slice(0, 5) !== detail.time) || ex.description !== detail.description || ex.eh_conducted_by !== detail.conductedBy));
-        const claim = !ex.club_id && detail ? clubFor(detail.conductedBy) : null;
+        const claim = ex.club_id ? null : clubFor(detail?.conductedBy ?? ex.eh_conducted_by);
         // Skip unchanged events so a run with hundreds of events stays quick.
         if (!changed && !claim && !detail) continue;
-        const { error } = await admin.from("events").update({ ...base, ...(claim ? { club_id: claim } : {}) }).eq("id", ex.id);
+        const { error } = await admin.from("events").update({ ...base, category, ...(claim ? { club_id: claim } : {}) }).eq("id", ex.id);
         if (error) throw new Error(error.message);
         if (changed || claim) updated++;
       }

@@ -16,7 +16,7 @@ export const CATEGORIES: Record<Category, { label: string; sw: Swatch }> = {
   tech: { label: "Tech", sw: SWATCH.sky },
   cultural: { label: "Cultural", sw: SWATCH.cherry },
   sports: { label: "Sports", sw: SWATCH.butter },
-  workshop: { label: "Workshop", sw: SWATCH.cocoa },
+  workshop: { label: "Workshops & talks", sw: SWATCH.cocoa },
   fest: { label: "Fest", sw: SWATCH.pink },
   social: { label: "Social & NSS", sw: SWATCH.java },
   other: { label: "Other", sw: SWATCH.cocoa },

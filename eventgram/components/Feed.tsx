@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { addDays, CATEGORIES, clubName, fmtDate, lastDay, odState, onDay, parts } from "@/lib/format";
+import { ALL_CLUBS, officialClub } from "@/lib/clubs";
 import type { Category, EventFull } from "@/lib/types";
 import EventCard from "./EventCard";
 
@@ -22,7 +23,16 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
     return c;
   }, [events, today]);
 
-  const clubs = useMemo(() => [...new Set(events.map(clubName))].sort(), [events]);
+  // Clubs with something on come first, with how many; then everyone else on VIT's list.
+  const [active, quiet] = useMemo(() => {
+    const n = new Map<string, number>();
+    events.forEach((e) => {
+      if (!e.club && !e.eh_conducted_by) return;
+      const c = officialClub(clubName(e));
+      n.set(c, (n.get(c) ?? 0) + 1);
+    });
+    return [[...n].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base" })), ALL_CLUBS.filter((c) => !n.has(c))];
+  }, [events]);
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -31,7 +41,7 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
         (date === "all" || onDay(e, date)) &&
         (!od || odState(e) === "yes") &&
         (cat === "all" || e.category === cat) &&
-        (club === "all" || clubName(e) === club) &&
+        (club === "all" || officialClub(clubName(e)) === club) &&
         (!needle || `${e.title} ${clubName(e)} ${e.venue} ${e.description} ${e.hook ?? ""}`.toLowerCase().includes(needle))
     );
   }, [events, date, od, cat, club, q]);
@@ -39,6 +49,8 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
   // Upcoming first (soonest first), then everything that's already happened (latest first).
   const upcoming = list.filter((e) => lastDay(e) >= today);
   const past = list.filter((e) => lastDay(e) < today).reverse();
+
+  const clubIsQuiet = quiet.includes(club);
 
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
 
@@ -80,7 +92,12 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
             </select>
             <select className="chip club-sel" aria-label="Club" value={club} onChange={(e) => setClub(e.target.value)}>
               <option value="all">All clubs</option>
-              {clubs.map((c) => <option key={c}>{c}</option>)}
+              <optgroup label="Events on now">
+                {active.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
+              </optgroup>
+              <optgroup label="All other clubs and chapters">
+                {quiet.map((c) => <option key={c} value={c}>{c}</option>)}
+              </optgroup>
             </select>
           </div>
         </div>
@@ -99,8 +116,8 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
           </div>
         ) : list.length === 0 ? (
           <div className="empty">
-            <h2>Nothing matches</h2>
-            <p>{od ? "Clubs haven't confirmed OD for many events yet. Try turning off OD only." : "Try another date, or turn off a filter."}</p>
+            <h2>{clubIsQuiet ? "Nothing on right now" : "Nothing matches"}</h2>
+            <p>{clubIsQuiet ? `${club} has no events on EventHub at the moment. New ones show up here as soon as they're added.` : od ? "Clubs haven't confirmed OD for many events yet. Try turning off OD only." : "Try another date, or turn off a filter."}</p>
             <button className="ghost press" onClick={clear}>Clear filters</button>
           </div>
         ) : (

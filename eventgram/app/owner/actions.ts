@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { claimEvents } from "@/lib/claim";
 import { runSync } from "@/lib/eventhub/sync";
 import { clubEmail } from "@/lib/types";
 
@@ -60,6 +61,7 @@ export async function createClub(input: {
       return { ok: false, message: `Couldn't create the login: ${authErr?.message ?? "unknown error"}` };
     }
     await admin.from("clubs").update({ auth_user_id: created.user.id }).eq("id", club.id);
+    await claimEvents({ id: club.id, name, eventhub_names: names(input.eventhubNames) });
     revalidatePath("/owner");
     return { ok: true, message: `${name} can now log in as “${username}”.` };
   } catch (e) {
@@ -100,6 +102,8 @@ export async function updateClub(clubId: string, input: { category: string; inst
       eventhub_names: names(input.eventhubNames),
     }).eq("id", clubId);
     if (error) return { ok: false, message: error.message };
+    const { data: c } = await admin.from("clubs").select("id,name,eventhub_names").eq("id", clubId).single();
+    if (c) await claimEvents(c);
     revalidatePath("/owner");
     return { ok: true, message: "Saved." };
   } catch (e) {

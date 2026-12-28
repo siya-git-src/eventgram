@@ -175,7 +175,7 @@ create policy "clubs readable" on clubs for select using (true);
 drop policy if exists "owners manage clubs" on clubs;
 create policy "owners manage clubs" on clubs for all using (is_owner()) with check (is_owner());
 
--- events: everyone reads. A club edits its own events and can claim EventHub events no club has yet.
+-- events: everyone reads. A club edits its own events only.
 drop policy if exists "events readable" on events;
 create policy "events readable" on events for select using (true);
 drop policy if exists "clubs add events" on events;
@@ -183,8 +183,7 @@ create policy "clubs add events" on events for insert
   with check (source = 'club' and is_club(club_id));
 drop policy if exists "clubs edit events" on events;
 create policy "clubs edit events" on events for update
-  using (is_club(club_id) or (club_id is null and my_club_id() is not null))
-  with check (is_club(club_id));
+  using (is_club(club_id)) with check (is_club(club_id));
 drop policy if exists "clubs delete own events" on events;
 create policy "clubs delete own events" on events for delete
   using (is_owner() or (source = 'club' and is_club(club_id)));

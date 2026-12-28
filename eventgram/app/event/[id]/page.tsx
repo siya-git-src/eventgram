@@ -10,6 +10,7 @@ import EventMedia from "@/components/EventMedia";
 import RegisterLink from "@/components/RegisterLink";
 import SaveButton from "@/components/SaveButton";
 import { CATEGORIES, clubAvatar, clubName, deadlineInfo, fmtDate, initials, lastDay, mediaUrl, odState, odTimes, sortedMedia, todayIST, whenText } from "@/lib/format";
+import { phoneLink } from "@/lib/phone";
 import { getRole } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { EVENT_SELECT, type EventFull } from "@/lib/types";
@@ -46,7 +47,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const over = lastDay(e) < today;
   const h = await headers();
   const pageUrl = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}/event/${e.id}`;
-  const canEdit = role.isOwner || (role.club && (e.club_id === role.club.id || !e.club_id));
+  const canEdit = role.isOwner || (!!role.club && e.club_id === role.club.id);
 
   return (
     <main className={"wrap page detail" + (over ? "" : " has-cta")}>
@@ -88,7 +89,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <span className="fctag">From the club</span>
           {e.hook && <p className="hook big">{e.hook}</p>}
           {e.highlights && <p className="desc">{e.highlights}</p>}
-          {e.contact && <p className="hint">Questions? {e.contact}</p>}
+          {e.contact && <p className="hint">Questions? Call or message {phoneLink(e.contact) ? <a href={phoneLink(e.contact)!}><b>{e.contact}</b></a> : <b>{e.contact}</b>}</p>}
           {e.instagram_url && /^https:\/\//i.test(e.instagram_url) && (
             <a className="ig press" href={e.instagram_url} target="_blank" rel="noopener noreferrer">See it on Instagram</a>
           )}

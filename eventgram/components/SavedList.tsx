@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { lastDay, odState, sortEvents } from "@/lib/format";
+import { clashPairs } from "@/lib/clash";
+import { fmtDate, fmtTime, lastDay, odState, sortEvents } from "@/lib/format";
 import { EVENT_SELECT, type EventFull } from "@/lib/types";
 import EventCard from "./EventCard";
+import Reminders from "./Reminders";
 import { useSaved } from "./SaveButton";
 
 export default function SavedList({ today }: { today: string }) {
@@ -35,9 +37,25 @@ export default function SavedList({ today }: { today: string }) {
       </div>
     );
 
+  const pairs = clashPairs(upcoming);
   return (
     <>
       <p className="count">Your list<small>{upcoming.length} saved · {upcoming.filter((e) => odState(e) === "yes").length} with OD</small></p>
+      <Reminders />
+      {pairs.length > 0 && (
+        <section className="clash">
+          <b>{pairs.length === 1 ? "Two of your events clash" : `${pairs.length} clashes in your list`}</b>
+          <ul>
+            {pairs.map(([a, b]) => (
+              <li key={a.id + b.id}>
+                <span>{fmtDate(a.event_date > b.event_date ? a.event_date : b.event_date)}</span>{" "}
+                <Link href={`/event/${a.id}`}>{a.title}</Link> ({fmtTime(a.start_time)}) and <Link href={`/event/${b.id}`}>{b.title}</Link> ({fmtTime(b.start_time)})
+              </li>
+            ))}
+          </ul>
+          {pairs.some(([a, b]) => !a.end_time || !b.end_time) && <small>EventHub doesn&apos;t list end times, so this counts two hours for each event.</small>}
+        </section>
+      )}
       <div className="feed">
         {upcoming.map((e) => <EventCard key={e.id} e={e} today={today} />)}
       </div>

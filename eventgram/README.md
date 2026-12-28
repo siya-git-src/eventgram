@@ -1,16 +1,16 @@
 # Eventgram
 
-Every VIT event in one feed. Events come in from EventHub automatically; clubs add what EventHub doesn't show (OD, timings, posters, reels, hooks); students browse, filter by date/OD/club, save, and tap Register to go to EventHub.
+Every VIT event in one feed. Events come in from EventHub automatically; clubs add what EventHub doesn't show (OD, timings, highlights); students browse, filter by date/OD/club, save, and tap Register to go to EventHub.
 
 ## Who does what
 
 | Who | How they get in | What they can do |
 | --- | --- | --- |
 | Students | No login | Browse the feed and reels, filter by date, OD, club and category, save events (kept on their phone), share events to WhatsApp/Telegram/Insta (with a preview picture), add events and registration deadlines to Google or Apple Calendar, tap Register |
-| A club | The username + password you create for it | On the **Clubs** tab: claim their EventHub events, add OD yes/no + OD timings + note, registration deadline, hook line, highlights, Instagram link, contact, posters and reels; add events that aren't on EventHub |
+| A club | The username + password you create for it | On the **Clubs** tab: see only their own events; add OD yes/no + OD timings, event start and end, registration closing date, contact number and highlights; add events that aren't on EventHub |
 | You (owner) | Your email + password | Everything clubs can do for any event, plus **Clubs & sync**: create club logins, reset passwords, remove clubs, see sync status, Sync now |
 
-The database itself enforces these rules: a club login can only change its own club's events (or claim unclaimed ones), can't change what came from EventHub (name, date, venue, fee), and can only upload into its own folder.
+The database itself enforces these rules: a club login can only change its own club's events, can't change what came from EventHub (name, date, venue, fee), and can only upload into its own folder.
 
 ## How the EventHub sync works
 
@@ -101,3 +101,7 @@ lib/                        Supabase clients, formatting, queries, types
 supabase/schema.sql         Tables, access rules, storage bucket
 vercel.json                 Daily sync schedule
 ```
+
+## Reminders
+
+Students turn reminders on from the Saved page. To set them up, run `supabase/eventgram-setup.sql` once in the Supabase SQL Editor. If the site gets a new address, change it in that file and run it again.
