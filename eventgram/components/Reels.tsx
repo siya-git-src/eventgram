@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { clubName, fmtDate, fmtTime, mediaUrl, odState } from "@/lib/format";
+import { clubName, fmtDateRange, fmtTime, mediaUrl, odState } from "@/lib/format";
 import type { EventFull, Media } from "@/lib/types";
 import RegisterLink from "./RegisterLink";
 
@@ -72,7 +72,7 @@ export default function Reels({ reels }: { reels: { media: Media; event: EventFu
             </div>
             <h2>{e.title}</h2>
             <div className="row">
-              {fmtDate(e.event_date)}
+              {fmtDateRange(e)}
               {e.start_time ? " · " + fmtTime(e.start_time) : ""} · {e.venue}
             </div>
             <div className="row">

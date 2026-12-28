@@ -34,7 +34,7 @@ const icon = (
   </svg>
 );
 
-export default function SaveButton({ eventId }: { eventId: string }) {
+export default function SaveButton({ eventId, compact = false }: { eventId: string; compact?: boolean }) {
   const saved = useSaved().includes(eventId);
   function toggle() {
     const cur = readSaved();
@@ -43,9 +43,10 @@ export default function SaveButton({ eventId }: { eventId: string }) {
     toast(next.includes(eventId) ? "Saved" : "Removed from saved");
   }
   return (
-    <button type="button" className="iconbtn press" aria-pressed={saved} onClick={toggle}>
+    <button type="button" className={"iconbtn press" + (compact ? " sq" : "")} aria-pressed={saved} onClick={toggle}
+      aria-label={saved ? "Saved" : "Save"} title={saved ? "Saved" : "Save"}>
       {icon}
-      {saved ? "Saved" : "Save"}
+      {!compact && (saved ? "Saved" : "Save")}
     </button>
   );
 }

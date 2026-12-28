@@ -68,6 +68,7 @@ create table if not exists events (
   updated_at timestamptz not null default now()
 );
 alter table events add column if not exists eh_detail_at timestamptz;
+alter table events add column if not exists end_date date; -- last day of a multi-day event
 create index if not exists events_date_idx on events (event_date);
 create index if not exists events_club_idx on events (club_id);
 
@@ -142,6 +143,7 @@ begin
     new.title := old.title;
     new.description := old.description;
     new.event_date := old.event_date;
+    new.end_date := old.end_date;
     new.venue := old.venue;
     new.fee := old.fee;
     new.open_to := old.open_to;

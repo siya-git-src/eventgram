@@ -7,7 +7,7 @@ import { toast } from "./Toast";
  * EventHub opens events through a form, not a link, so we can't send students to one event.
  * Register copies the event name for EventHub's search box, then opens EventHub.
  */
-export default function RegisterLink({ title, className = "reg press" }: { title: string; className?: string }) {
+export default function RegisterLink({ title, className = "reg press", label = "Register on EventHub" }: { title: string; className?: string; label?: string }) {
   function onClick() {
     const done = (ok: boolean) =>
       toast(ok ? `Copied “${title}”. Sign in on EventHub and paste it in Search.` : `On EventHub, search for “${title}”.`, 4200);
@@ -19,7 +19,7 @@ export default function RegisterLink({ title, className = "reg press" }: { title
   }
   return (
     <a className={className} href={EVENTHUB_URL} target="_blank" rel="noopener noreferrer" onClick={onClick}>
-      Register on EventHub
+      {label}
     </a>
   );
 }

@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Analytics } from "@vercel/analytics/next";
 import BottomNav from "@/components/BottomNav";
+import BackButton from "@/components/BackButton";
+import RefreshButton from "@/components/RefreshButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
 
@@ -44,13 +47,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <header className="brandbar">
-          <div className="wrap bar">
+          <div className="wrap wide bar">
+            <BackButton />
             <Link href="/" className="logo">event<span>gram</span></Link>
+            <RefreshButton />
             <ThemeToggle />
           </div>
         </header>
         {children}
         <BottomNav />
+        <Analytics />
       </body>
     </html>
   );

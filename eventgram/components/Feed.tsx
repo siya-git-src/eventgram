@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { addDays, CATEGORIES, clubName, fmtDate, odState, parts } from "@/lib/format";
+import { addDays, CATEGORIES, clubName, fmtDate, lastDay, odState, onDay, parts } from "@/lib/format";
 import type { Category, EventFull } from "@/lib/types";
 import EventCard from "./EventCard";
 
@@ -14,9 +14,13 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    events.forEach((e) => (c[e.event_date] = (c[e.event_date] || 0) + 1));
+    // A multi-day event counts on each of its days (from today on).
+    events.forEach((e) => {
+      const end = lastDay(e);
+      for (let d = e.event_date < today ? today : e.event_date, n = 0; d <= end && n < 60; d = addDays(d, 1), n++) c[d] = (c[d] || 0) + 1;
+    });
     return c;
-  }, [events]);
+  }, [events, today]);
 
   const clubs = useMemo(() => [...new Set(events.map(clubName))].sort(), [events]);
 
@@ -24,7 +28,7 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
     const needle = q.trim().toLowerCase();
     return events.filter(
       (e) =>
-        (date === "all" || e.event_date === date) &&
+        (date === "all" || onDay(e, date)) &&
         (!od || odState(e) === "yes") &&
         (cat === "all" || e.category === cat) &&
         (club === "all" || clubName(e) === club) &&
@@ -41,7 +45,11 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
   return (
     <>
       <div className="top">
-        <div className="wrap">
+        <div className="wrap wide">
+          <label className="searchbar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" /><path d="M16 16l4.5 4.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+            <input type="search" placeholder="Search events, clubs, venues" aria-label="Search events" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
           <div className="dates" aria-label="Pick a date">
             <button className="day all press" aria-pressed={date === "all"} onClick={() => setDate("all")}>
               <span className="dw">All</span>
@@ -70,12 +78,11 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
               <option value="all">All clubs</option>
               {clubs.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <input className="search" type="search" placeholder="Search events" aria-label="Search events" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
       </div>
 
-      <main className="wrap page">
+      <main className="wrap wide page">
         <p className="count">
           {date === "all" ? "What's on" : fmtDate(date)}
           <small>{list.length} event{list.length === 1 ? "" : "s"}{od ? " · OD only" : ""}</small>

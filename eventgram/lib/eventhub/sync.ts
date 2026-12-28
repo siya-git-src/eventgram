@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/format";
 import { EventHubLoginError, EventHubSession } from "./client";
-import { guessCategory, looksLikeLoginPage, openToVitians, parseDashboard, parseDetail } from "./parse";
+import { cleanOrganiser, guessCategory, looksLikeLoginPage, parseDashboard, parseDetail } from "./parse";
 
 /** How often the feed refreshes on its own when people open it. */
 const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export type SyncResult = { ok: boolean; message: string; added: number; updated: number; removed: number };
 
 type Existing = {
-  id: string; eventhub_eid: string; club_id: string | null; title: string; event_date: string; venue: string;
+  id: string; eventhub_eid: string; club_id: string | null; title: string; event_date: string; end_date: string | null; venue: string;
   fee: number; open_to: string | null; team_size: string | null; start_time: string | null; description: string;
   eh_conducted_by: string | null; eh_detail_at: string | null;
 };
@@ -63,18 +63,21 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
   try {
     const hub = deps.hub ?? new EventHubSession();
     const dashboard = await hub.login(username, password);
-    const listed = parseDashboard(dashboard);
+    const { events: listed, unreadable } = parseDashboard(dashboard);
     if (listed.length === 0) {
       return finish({ ok: false, message: "Signed in, but EventHub's page had no events I could read. Nothing was changed.", added: 0, updated: 0, removed: 0 });
     }
 
     const today = deps.today ?? todayIST();
     const nowIso = new Date().toISOString();
-    const wanted = listed.filter((x) => x.eid && x.date >= today && openToVitians(x.openTo));
+    const last = (x: { date?: string; event_date?: string; endDate?: string | null; end_date?: string | null }) =>
+      x.endDate ?? x.end_date ?? x.date ?? x.event_date ?? "";
+    // Everything EventHub lists goes in. Upcoming events first, so they get their details read first.
+    const wanted = listed.slice().sort((a, b) => Number(last(b) >= today) - Number(last(a) >= today) || a.date.localeCompare(b.date));
 
     const [{ data: existingRows, error: exErr }, { data: clubs }] = await Promise.all([
       admin.from("events")
-        .select("id,eventhub_eid,club_id,title,event_date,venue,fee,open_to,team_size,start_time,description,eh_conducted_by,eh_detail_at")
+        .select("id,eventhub_eid,club_id,title,event_date,end_date,venue,fee,open_to,team_size,start_time,description,eh_conducted_by,eh_detail_at")
         .eq("source", "eventhub"),
       admin.from("clubs").select("id, eventhub_names"),
     ]);
@@ -90,10 +93,15 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
     };
 
     let added = 0, updated = 0, removed = 0, detailsRead = 0, detailsSkipped = 0;
+    const toInsert: Record<string, unknown>[] = [];
 
     for (const x of wanted) {
-      const ex = existing.get(x.eid!);
-      const needDetail = !ex || !ex.eh_detail_at || Date.now() - new Date(ex.eh_detail_at).getTime() > DETAIL_MAX_AGE_MS;
+      if (x.title.length < 2) continue;
+      const ex = existing.get(x.key);
+      // Only upcoming events with a View button have a page to read.
+      const badName = !!ex && ex.eh_conducted_by !== cleanOrganiser(ex.eh_conducted_by); // saved with button text in it
+      const stale = !ex || badName || !ex.eh_detail_at || Date.now() - new Date(ex.eh_detail_at).getTime() > DETAIL_MAX_AGE_MS;
+      const needDetail = !!x.eid && last(x) >= today && stale;
       let detail = null;
       if (needDetail) {
         if (detailsRead < DETAIL_BUDGET) {
@@ -111,8 +119,9 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
       }
 
       const base = {
-        title: x.title,
+        title: x.title.slice(0, 200),
         event_date: x.date,
+        end_date: x.endDate,
         venue: x.venue,
         fee: x.fee,
         open_to: x.openTo || null,
@@ -129,32 +138,40 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
       };
 
       if (!ex) {
-        const { error } = await admin.from("events").insert({
+        toInsert.push({
           source: "eventhub",
-          eventhub_eid: x.eid,
+          eventhub_eid: x.key,
           category: guessCategory(x.title),
           club_id: clubFor(detail?.conductedBy ?? null),
+          description: "",
           ...base,
         });
-        if (error) throw new Error(error.message);
-        added++;
       } else {
         const changed =
-          ex.title !== base.title || ex.event_date !== base.event_date || ex.venue !== base.venue || ex.fee !== base.fee ||
+          ex.title !== base.title || ex.event_date !== base.event_date || (ex.end_date ?? null) !== base.end_date || ex.venue !== base.venue || ex.fee !== base.fee ||
           (ex.open_to ?? null) !== base.open_to || (ex.team_size ?? null) !== base.team_size ||
           (detail && ((detail.time && (ex.start_time ?? "").slice(0, 5) !== detail.time) || ex.description !== detail.description || ex.eh_conducted_by !== detail.conductedBy));
         const claim = !ex.club_id && detail ? clubFor(detail.conductedBy) : null;
+        // Skip unchanged events so a run with hundreds of events stays quick.
+        if (!changed && !claim && !detail) continue;
         const { error } = await admin.from("events").update({ ...base, ...(claim ? { club_id: claim } : {}) }).eq("id", ex.id);
         if (error) throw new Error(error.message);
         if (changed || claim) updated++;
       }
     }
 
+    // New events go in batches, so a first run with hundreds of past events is still quick.
+    for (let i = 0; i < toInsert.length; i += 200) {
+      const { error } = await admin.from("events").insert(toInsert.slice(i, i + 200));
+      if (error) throw new Error(error.message);
+    }
+    added = toInsert.length;
+
     // Upcoming events that vanished from EventHub were cancelled or unpublished: remove them.
     // Safety: if most of them vanished at once, EventHub probably changed its page, so change nothing.
-    const listedIds = new Set(listed.map((x) => x.eid).filter(Boolean));
-    const gone = [...existing.values()].filter((r) => r.event_date >= today && !listedIds.has(r.eventhub_eid));
-    const upcomingKnown = [...existing.values()].filter((r) => r.event_date >= today).length;
+    const listedIds = new Set(listed.map((x) => x.key));
+    const gone = [...existing.values()].filter((r) => last(r) >= today && !listedIds.has(r.eventhub_eid));
+    const upcomingKnown = [...existing.values()].filter((r) => last(r) >= today).length;
     let note = "";
     const suspicious = (gone.length > 2 && gone.length > upcomingKnown * 0.5) || (upcomingKnown > 1 && gone.length === upcomingKnown);
     if (gone.length && !suspicious) {
@@ -166,11 +183,36 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
     }
 
     const more = detailsSkipped ? ` ${detailsSkipped} event pages will be read next time.` : "";
-    return finish({ ok: true, message: `Read ${listed.length} EventHub events (${wanted.length} upcoming for VITians).${more}${note}`, added, updated, removed });
+    const upcoming = listed.filter((x) => last(x) >= today).length;
+    if (unreadable.length) note += ` Couldn't read the date on: ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? "…" : ""}.`;
+    return finish({ ok: true, message: `Read ${listed.length} EventHub events (${upcoming} today or later).${more}${note}`, added, updated, removed });
   } catch (e) {
     const msg = e instanceof EventHubLoginError
       ? "EventHub didn't accept the sync account's username or password. Update EVENTHUB_USERNAME / EVENTHUB_PASSWORD on the server."
       : `Sync stopped: ${e instanceof Error ? e.message : String(e)}`;
     return finish({ ok: false, message: msg, added: 0, updated: 0, removed: 0 });
   }
+}
+
+/** Anyone can tap refresh, but EventHub is only asked once every few minutes (it's your account doing the asking). */
+const REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
+
+export type RefreshResult =
+  | { state: "running" }
+  | { state: "fresh"; minutesAgo: number }
+  | { state: "done"; result: SyncResult }
+  | { state: "off" };
+
+/** What the refresh button in the header calls. */
+export async function syncOnRequest(): Promise<RefreshResult> {
+  if (!syncConfigured()) return { state: "off" };
+  const admin = createAdminClient();
+  const { data: last } = await admin.from("sync_runs").select("started_at, finished_at, ok").order("started_at", { ascending: false }).limit(5);
+  const now = Date.now();
+  if ((last ?? []).some((r) => !r.finished_at && now - new Date(r.started_at).getTime() < RUNNING_FOR_MS)) return { state: "running" };
+  const recent = (last ?? []).find((r) => r.finished_at);
+  if (recent && now - new Date(recent.finished_at!).getTime() < REFRESH_COOLDOWN_MS) {
+    return { state: "fresh", minutesAgo: Math.floor((now - new Date(recent.finished_at!).getTime()) / 60000) };
+  }
+  return { state: "done", result: await runSync({ admin }) };
 }

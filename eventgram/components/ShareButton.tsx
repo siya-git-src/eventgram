@@ -10,7 +10,7 @@ const icon = (
 );
 
 /** Shares an event: the phone's own share sheet when there is one, otherwise WhatsApp / copy link. */
-export default function ShareButton({ eventId, text }: { eventId: string; text: string }) {
+export default function ShareButton({ eventId, text, compact = false }: { eventId: string; text: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const url = () => `${location.origin}/event/${eventId}`;
@@ -37,7 +37,7 @@ export default function ShareButton({ eventId, text }: { eventId: string; text: 
 
   return (
     <div className="menuwrap" ref={box}>
-      <button type="button" className="iconbtn press" onClick={share} aria-expanded={open}>{icon}Share</button>
+      <button type="button" className={"iconbtn press" + (compact ? " sq" : "")} onClick={share} aria-expanded={open} aria-label="Share" title="Share">{icon}{!compact && "Share"}</button>
       {open && (
         <div className="menu" role="menu">
           <a role="menuitem" href={`https://wa.me/?text=${encodeURIComponent(`${text}\n${url()}`)}`} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>WhatsApp</a>

@@ -3,7 +3,7 @@ import { todayIST } from "@/lib/format";
 
 export default function SavedPage() {
   return (
-    <main className="wrap page">
+    <main className="wrap wide page">
       <SavedList today={todayIST()} />
     </main>
   );

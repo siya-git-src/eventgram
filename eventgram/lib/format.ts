@@ -64,11 +64,35 @@ export function fmtTime(t: string | null | undefined): string {
   return `${h}${m ? ":" + pad(m) : ""} ${ap}`;
 }
 
-export function whenText(e: Pick<EventRow, "event_date" | "start_time" | "end_time">) {
-  let s = fmtDate(e.event_date);
+/** Last day of an event (the same as its date unless it runs over several days). */
+export function lastDay(e: { event_date: string; end_date?: string | null }): string {
+  return e.end_date && e.end_date > e.event_date ? e.end_date : e.event_date;
+}
+
+/** Is the event on this day? (multi-day events count on each of their days) */
+export function onDay(e: { event_date: string; end_date?: string | null }, day: string): boolean {
+  return e.event_date <= day && day <= lastDay(e);
+}
+
+/** "Sat, 5 Dec" or "Sat, 5 – Mon, 7 Dec" for multi-day events. */
+export function fmtDateRange(e: { event_date: string; end_date?: string | null }): string {
+  const end = lastDay(e);
+  if (end === e.event_date) return fmtDate(e.event_date);
+  const a = parts(e.event_date), b = parts(end);
+  return a.month === b.month ? `${a.day}–${b.day} ${a.month}` : `${a.day} ${a.month} – ${b.day} ${b.month}`;
+}
+
+export function whenText(e: Pick<EventRow, "event_date" | "start_time" | "end_time"> & { end_date?: string | null }) {
+  let s = fmtDateRange(e);
   if (e.start_time) s += ", " + fmtTime(e.start_time);
   if (e.end_time) s += " – " + fmtTime(e.end_time);
   return s;
+}
+
+/** EventHub's "Open to": blank or anything mentioning VITians means students here can join. */
+export function vitiansCanJoin(openTo: string | null | undefined): boolean {
+  if (!openTo || !openTo.trim()) return true;
+  return openTo.split("/").some((p) => p.trim().toLowerCase() === "vitian");
 }
 
 export function odTimes(e: Pick<EventRow, "od_from" | "od_to">): string {

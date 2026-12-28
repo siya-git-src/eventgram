@@ -48,7 +48,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const canEdit = role.isOwner || (role.club && (e.club_id === role.club.id || !e.club_id));
 
   return (
-    <main className="wrap page detail">
+    <main className="wrap page detail has-cta">
       <div className="cardhead" style={{ padding: 0, background: "none", border: 0 }}>
         <span className="avatar" style={clubAvatar(club)}>{initials(club)}</span>
         <span className="clubname">{club}</span>
@@ -103,8 +103,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </div>
       <div className="card" style={{ boxShadow: "none" }}><ClosesBand e={e} today={today} /></div>
       <p className="tip">Tapping Register copies the event name, so you can paste it into EventHub&apos;s search after signing in.</p>
-      <div className="sticky-cta">
-        <RegisterLink title={e.title} />
+      <div className="cta-bar">
+        <div className="wrap"><RegisterLink title={e.title} /></div>
       </div>
     </main>
   );
