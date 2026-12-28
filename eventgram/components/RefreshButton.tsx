@@ -25,6 +25,8 @@ export default function RefreshButton() {
       if (r.state === "done" && r.result.ok) {
         const n = r.result.added;
         toast(n ? `Up to date · ${n} new event${n === 1 ? "" : "s"}` : "Up to date · nothing new");
+      } else if (r.state === "login" || (r.state === "done" && /username or password/.test(r.result.message))) {
+        toast("EventHub login needs updating (site owner)", 4000);
       } else if (r.state === "done" || r.state === "failed") {
         toast("Couldn't update from EventHub. Try again in a minute.", 4000);
       } else if (r.state === "fresh") {

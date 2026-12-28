@@ -59,6 +59,9 @@ export function parseDashboard(html: string): { events: ListedEvent[]; unreadabl
     const field: Record<string, string> = {};
     for (const icon of card.querySelectorAll("i")) {
       const cls = icon.getAttribute("class") ?? "";
+      // VITian-only events use a different icon from open ones, so spot this field by what it says.
+      const says = clean(icon.nextElementSibling?.text);
+      if (/^(non-)?vitian(\s*\/\s*(non-)?vitian)?$/i.test(says)) { field["people-carry-box"] = says; continue; }
       const m = cls.match(/fa-(people-carry-box|people-group|users|calendar-days|calendar-day|calendar|map-location-dot|location-dot|map-marker-alt|indian-rupee-sign|rupee-sign|street-view|user-group)/);
       if (!m) continue;
       const key = ({ "people-group": "people-carry-box", users: "people-carry-box", "calendar-day": "calendar-days", calendar: "calendar-days",

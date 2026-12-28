@@ -30,16 +30,29 @@ export function syncConfigured(): boolean {
   return !!(process.env.EVENTHUB_USERNAME && process.env.EVENTHUB_PASSWORD && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
+const BAD_LOGIN = "EventHub didn't accept the sync account's username or password.";
+const deployTag = () => (process.env.VERCEL_DEPLOYMENT_ID ? `[${process.env.VERCEL_DEPLOYMENT_ID.slice(-6)}]` : "");
+
+/**
+ * Did the newest run fail because of the password? Then trying again can't work and could lock the VTOP account.
+ * Changing the password on Vercel means a new deployment, which has a new tag, so that clears this by itself.
+ */
+function loginBlocked(run: { finished_at: string | null; message?: string | null } | undefined, now: number): boolean {
+  if (!run?.finished_at || !run.message?.startsWith(BAD_LOGIN)) return false;
+  const tag = deployTag();
+  return tag ? run.message.includes(tag) : now - new Date(run.finished_at).getTime() < 10 * 60 * 1000;
+}
+
 /** Runs a sync if the last good one is older than a few hours and none is running. */
 export async function syncIfStale(): Promise<void> {
   if (!syncConfigured()) return;
   const admin = createAdminClient();
-  const { data: last } = await admin.from("sync_runs").select("started_at, finished_at, ok").order("started_at", { ascending: false }).limit(5);
+  const { data: last } = await admin.from("sync_runs").select("started_at, finished_at, ok, message").order("started_at", { ascending: false }).limit(5);
   const now = Date.now();
   const running = (last ?? []).some((r) => !r.finished_at && now - new Date(r.started_at).getTime() < RUNNING_FOR_MS);
   const lastGood = (last ?? []).find((r) => r.ok && r.finished_at);
   const lastTry = (last ?? [])[0];
-  if (running) return;
+  if (running || loginBlocked(lastTry, now)) return;
   if (lastGood && now - new Date(lastGood.finished_at!).getTime() < STALE_AFTER_MS) return;
   // After a failure, wait an hour before trying again by itself.
   if (lastTry && !lastTry.ok && lastTry.finished_at && now - new Date(lastTry.finished_at).getTime() < 60 * 60 * 1000) return;
@@ -144,7 +157,6 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
         fee: x.fee,
         open_to: x.openTo || null,
         team_size: x.team,
-        last_seen_at: nowIso,
         ...(detail
           ? {
               description: detail.description,
@@ -162,6 +174,7 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
           category: guessCategory(x.title),
           club_id: clubFor(detail?.conductedBy ?? null),
           description: "",
+          last_seen_at: nowIso,
           ...base,
         });
       } else {
@@ -176,6 +189,14 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
         if (error) throw new Error(error.message);
         if (changed || claim) updated++;
       }
+    }
+
+    // Stamp everything on EventHub right now with this run's time. The feed shows only events with the newest stamp,
+    // so it always matches EventHub's current list.
+    const stillListed = listed.map((x) => existing.get(x.key)?.id).filter((id): id is string => !!id);
+    for (let i = 0; i < stillListed.length; i += 100) {
+      const { error } = await admin.from("events").update({ last_seen_at: nowIso }).in("id", stillListed.slice(i, i + 100));
+      if (error) throw new Error(error.message);
     }
 
     // New events go in batches, so a first run with hundreds of past events is still quick.
@@ -206,7 +227,7 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
     return finish({ ok: true, message: `Read ${listed.length} EventHub events (${upcoming} today or later).${more}${note}`, added, updated, removed });
   } catch (e) {
     const msg = e instanceof EventHubLoginError
-      ? "EventHub didn't accept the sync account's username or password. Update EVENTHUB_USERNAME / EVENTHUB_PASSWORD on the server."
+      ? `${BAD_LOGIN} Update EVENTHUB_USERNAME / EVENTHUB_PASSWORD on Vercel and redeploy. ${deployTag()}`.trim()
       : `Sync stopped: ${describeNetworkError(e)}`;
     return finish({ ok: false, message: msg, added: 0, updated: 0, removed: 0 });
   }
@@ -221,6 +242,7 @@ export type RefreshResult =
   | { state: "running" }
   | { state: "fresh"; minutesAgo: number }
   | { state: "failed" }
+  | { state: "login" }
   | { state: "done"; result: SyncResult }
   | { state: "off" };
 
@@ -228,10 +250,11 @@ export type RefreshResult =
 export async function syncOnRequest(): Promise<RefreshResult> {
   if (!syncConfigured()) return { state: "off" };
   const admin = createAdminClient();
-  const { data: last } = await admin.from("sync_runs").select("started_at, finished_at, ok").order("started_at", { ascending: false }).limit(5);
+  const { data: last } = await admin.from("sync_runs").select("started_at, finished_at, ok, message").order("started_at", { ascending: false }).limit(5);
   const now = Date.now();
   if ((last ?? []).some((r) => !r.finished_at && now - new Date(r.started_at).getTime() < RUNNING_FOR_MS)) return { state: "running" };
   const recent = (last ?? []).find((r) => r.finished_at);
+  if (loginBlocked(recent, now)) return { state: "login" };
   const since = recent ? now - new Date(recent.finished_at!).getTime() : Infinity;
   if (recent && !recent.ok && since < RETRY_COOLDOWN_MS) return { state: "failed" };
   if (recent?.ok && since < REFRESH_COOLDOWN_MS) {

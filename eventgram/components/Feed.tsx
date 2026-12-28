@@ -88,7 +88,7 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
 
       <main className="wrap wide page">
         <p className="count">
-          {date !== "all" ? fmtDate(date) : upcoming.length || !past.length ? "What's on" : "Past events"}
+          {date !== "all" ? fmtDate(date) : upcoming.length || !past.length ? "What's on" : "Already happened"}
           <small>{upcoming.length || !past.length ? `${upcoming.length} upcoming` : `${past.length} event${past.length === 1 ? "" : "s"}`}{od ? " · OD only" : ""}</small>
         </p>
         {syncedText && <p className="synced">{syncedText}</p>}
@@ -109,7 +109,7 @@ export default function Feed({ events, today, syncedText }: { events: EventFull[
             {past.length > 0 && (
               <>
                 {upcoming.length > 0 && (
-                  <p className="count pasthead">Past events<small>{past.length} event{past.length === 1 ? "" : "s"}</small></p>
+                  <p className="count pasthead">Already happened<small>{past.length} still on EventHub</small></p>
                 )}
                 <div className="feed">{past.map((e) => <EventCard key={e.id} e={e} today={today} />)}</div>
               </>
