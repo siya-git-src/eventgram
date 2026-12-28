@@ -44,7 +44,8 @@ function extraCAs(): string[] {
   try { return [readFileSync(f, "utf8")]; } catch { return []; }
 }
 
-type RawResponse = { status: number; headers: http.IncomingHttpHeaders; body: string };
+type RawResponse = { status: number; headers: http.IncomingHttpHeaders; raw: Buffer };
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 function rawRequest(url: string, method: string, headers: Record<string, string>, body: string | undefined, agent?: https.Agent): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
@@ -56,7 +57,7 @@ function rawRequest(url: string, method: string, headers: Record<string, string>
       (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (c: Buffer) => chunks.push(c));
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, raw: Buffer.concat(chunks) }));
         res.on("error", reject);
       }
     );
@@ -183,7 +184,7 @@ export class EventHubSession {
         continue;
       }
       if (res.status < 200 || res.status >= 300) throw new Error(`EventHub answered ${res.status} for ${path}`);
-      return res.body;
+      return res.raw.toString("utf8");
     }
     throw new Error("EventHub redirected too many times");
   }
@@ -195,6 +196,20 @@ export class EventHubSession {
     if (looksLikeDashboard(html)) return html;
     if (looksLikeLoginPage(html)) throw new EventHubLoginError("EventHub didn't accept the username or password.");
     throw new Error("EventHub showed an unexpected page after signing in.");
+  }
+
+  /** A picture from an event page. Only ever from EventHub itself, because the session cookie goes with it. */
+  async image(src: string): Promise<Buffer | null> {
+    const home = new URL(this.base);
+    let url = new URL(src, this.base + "/eventPreview");
+    for (let hop = 0; hop < 3; hop++) {
+      if (url.origin !== home.origin) return null;
+      const res = await this.send(url.toString(), "GET", { "User-Agent": UA, Accept: "image/*", ...(this.cookies.size ? { Cookie: this.cookieHeader() } : {}) });
+      const loc = res.headers.location;
+      if (res.status >= 300 && res.status < 400 && loc) { url = new URL(loc, url); continue; }
+      return res.status === 200 && res.raw.length <= MAX_IMAGE_BYTES ? res.raw : null;
+    }
+    return null;
   }
 
   /** The page EventHub shows when you press View on an event. */

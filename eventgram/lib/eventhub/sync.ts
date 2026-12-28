@@ -1,7 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { todayIST } from "@/lib/format";
+import { isEventHubPoster, todayIST } from "@/lib/format";
 import { describeNetworkError, EventHubLoginError, EventHubSession } from "./client";
+import { describeSources, pickPosters, postersOn, type Poster } from "./poster";
 import { cleanOrganiser, guessCategory, looksLikeLoginPage, parseDashboard, parseDetail } from "./parse";
 
 /** How often the feed refreshes on its own when people open it. */
@@ -15,6 +16,8 @@ const DETAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const PAUSE_MS = 200;
 /** Stop reading event pages after this long, so the run always has time to save before the server cuts it off at 60 s. */
 const DETAIL_TIME_MS = 35 * 1000;
+/** Posters are saved last; whatever isn't done by now waits for the next run. */
+const POSTER_TIME_MS = 50 * 1000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,7 +26,7 @@ export type SyncResult = { ok: boolean; message: string; added: number; updated:
 type Existing = {
   id: string; eventhub_eid: string; club_id: string | null; title: string; event_date: string; end_date: string | null; venue: string;
   fee: number; open_to: string | null; team_size: string | null; start_time: string | null; description: string;
-  eh_conducted_by: string | null; eh_detail_at: string | null;
+  eh_conducted_by: string | null; eh_detail_at: string | null; media: { id: string; path: string }[] | null;
 };
 
 export function syncConfigured(): boolean {
@@ -73,6 +76,26 @@ async function cleanSavedNames(admin: ReturnType<typeof createAdminClient>): Pro
   }
 }
 
+/** Saves a poster and swaps out the old EventHub one. Returns false if nothing changed or it couldn't be saved. */
+async function savePoster(admin: ReturnType<typeof createAdminClient>, eventId: string, p: Poster, media: { id: string; path: string }[]): Promise<boolean> {
+  try {
+    const old = media.filter((m) => isEventHubPoster(m.path));
+    const path = `${eventId}/eventhub/${p.hash}.jpg`;
+    if (old.some((m) => m.path === path)) return false;
+    const up = await admin.storage.from("media").upload(path, p.data, { contentType: "image/jpeg", cacheControl: "31536000", upsert: true });
+    if (up.error) return false;
+    const { error } = await admin.from("event_media").insert({ event_id: eventId, kind: "poster", path, position: 1000 });
+    if (error) return false;
+    if (old.length) {
+      await admin.from("event_media").delete().in("id", old.map((m) => m.id));
+      await admin.storage.from("media").remove(old.map((m) => m.path));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type Deps = { admin?: ReturnType<typeof createAdminClient>; hub?: EventHubSession; today?: string };
 
 export async function runSync(deps: Deps = {}): Promise<SyncResult> {
@@ -108,7 +131,7 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
 
     const [{ data: existingRows, error: exErr }, { data: clubs }] = await Promise.all([
       admin.from("events")
-        .select("id,eventhub_eid,club_id,title,event_date,end_date,venue,fee,open_to,team_size,start_time,description,eh_conducted_by,eh_detail_at")
+        .select("id,eventhub_eid,club_id,title,event_date,end_date,venue,fee,open_to,team_size,start_time,description,eh_conducted_by,eh_detail_at,media:event_media(id,path)")
         .eq("source", "eventhub"),
       admin.from("clubs").select("id, eventhub_names"),
     ]);
@@ -125,14 +148,18 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
 
     let added = 0, updated = 0, removed = 0, detailsRead = 0, detailsSkipped = 0;
     const toInsert: Record<string, unknown>[] = [];
+    const found = new Map<string, Poster[]>(); // pictures on each event page we read
+    let firstBare = ""; // what the first page without a poster had on it, to help fix things
 
     for (const x of wanted) {
       if (x.title.length < 2) continue;
       const ex = existing.get(x.key);
-      // Only upcoming events with a View button have a page to read.
+      // Only events with a View button have a page to read.
       const badName = !!ex && ex.eh_conducted_by !== cleanOrganiser(ex.eh_conducted_by); // saved with button text in it
       const stale = !ex || badName || !ex.eh_detail_at || Date.now() - new Date(ex.eh_detail_at).getTime() > DETAIL_MAX_AGE_MS;
-      const needDetail = !!x.eid && last(x) >= today && stale;
+      // Also read pages of events that have no poster yet, in case the club has added one.
+      const noPoster = !ex?.media?.some((m) => isEventHubPoster(m.path));
+      const needDetail = !!x.eid && ((last(x) >= today && stale) || !ex?.eh_detail_at || noPoster);
       let detail = null;
       if (needDetail) {
         if (detailsRead < DETAIL_BUDGET && Date.now() - started < DETAIL_TIME_MS) {
@@ -143,6 +170,9 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
             html = await hub.eventPage(x.eid!);
           }
           detail = parseDetail(html);
+          const pics = await postersOn(html, hub);
+          if (pics.length) found.set(x.key, pics);
+          else if (!firstBare) firstBare = describeSources(html);
           detailsRead++;
         } else {
           detailsSkipped++;
@@ -199,10 +229,12 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
       if (error) throw new Error(error.message);
     }
 
+    const idFor = new Map([...existing].map(([key, r]) => [key, r.id]));
     // New events go in batches, so a first run with hundreds of past events is still quick.
     for (let i = 0; i < toInsert.length; i += 200) {
-      const { error } = await admin.from("events").insert(toInsert.slice(i, i + 200));
+      const { data: fresh, error } = await admin.from("events").insert(toInsert.slice(i, i + 200)).select("id,eventhub_eid");
       if (error) throw new Error(error.message);
+      for (const r of (fresh ?? []) as { id: string; eventhub_eid: string }[]) idFor.set(r.eventhub_eid, r.id);
     }
     added = toInsert.length;
 
@@ -220,6 +252,29 @@ export async function runSync(deps: Deps = {}): Promise<SyncResult> {
     } else if (gone.length) {
       note = ` ${gone.length} events disappeared from EventHub at once, so I left them in place to be safe.`;
     }
+
+    // Posters last: if one fails, the events themselves are already saved.
+    // With only a few pages read, a shared banner can't be told apart by counting. Look at up to two events whose
+    // poster we already have: any other picture on their pages is EventHub's own decoration.
+    const decoration = new Set<string>();
+    if (found.size > 0 && found.size < 8) {
+      const known = wanted.filter((x) => x.eid && !found.has(x.key) && existing.get(x.key)?.media?.some((m) => isEventHubPoster(m.path))).slice(0, 2);
+      for (const x of known) {
+        const saved = existing.get(x.key)!.media!.map((m) => m.path);
+        for (const p of await postersOn(await hub.eventPage(x.eid!), hub)) if (!saved.some((path) => path.includes(p.hash))) decoration.add(p.hash);
+      }
+    }
+    const posters = [...pickPosters(found, decoration)];
+    let postersSaved = 0;
+    const worker = async () => {
+      for (let p = posters.pop(); p && Date.now() - started < POSTER_TIME_MS; p = posters.pop()) {
+        const id = idFor.get(p[0]);
+        if (id && (await savePoster(admin, id, p[1], existing.get(p[0])?.media ?? []))) postersSaved++;
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    if (postersSaved) note += ` Saved ${postersSaved} new poster${postersSaved === 1 ? "" : "s"}.`;
+    else if (!found.size && detailsRead > 5) note += ` No posters found. The first page had: ${firstBare}.`;
 
     const more = detailsSkipped ? ` ${detailsSkipped} event pages will be read next time.` : "";
     const upcoming = listed.filter((x) => last(x) >= today).length;

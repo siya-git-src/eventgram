@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { CATEGORIES, fmtDate, mediaUrl, sortedMedia, whenText } from "@/lib/format";
+import { CATEGORIES, fmtDate, isEventHubPoster, mediaUrl, sortedMedia, whenText } from "@/lib/format";
 import type { Category, Club, EventFull, Media } from "@/lib/types";
 import EventCard from "./EventCard";
 import { toast } from "./Toast";
@@ -50,7 +50,7 @@ export default function ClubEventEditor({
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
 
-  const [existing, setExisting] = useState<Media[]>(() => [...sortedMedia(event?.media, "poster"), ...sortedMedia(event?.media, "reel")]);
+  const [existing, setExisting] = useState<Media[]>(() => [...sortedMedia(event?.media, "poster").filter((m) => !isEventHubPoster(m.path)), ...sortedMedia(event?.media, "reel")]);
   const [removed, setRemoved] = useState<Media[]>([]);
   const [added, setAdded] = useState<NewFile[]>([]);
   const [err, setErr] = useState("");
@@ -102,7 +102,7 @@ export default function ClubEventEditor({
       od_note: f.od_note || null,
       deadline: f.deadline || null,
       hook: f.hook || null,
-      media: existing,
+      media: [...existing, ...(event?.media ?? []).filter((m) => isEventHubPoster(m.path))],
     };
   }, [event, f, clubName, custom, existing, today]);
 

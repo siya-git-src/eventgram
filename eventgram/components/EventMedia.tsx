@@ -47,8 +47,13 @@ export default function EventMedia({ e, full = false, compact = false }: { e: Ev
           <div className="carousel">
             {shown.map((m) =>
               m.kind === "poster" ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={m.id} src={mediaUrl(m.path)} alt={`${e.title} poster`} loading="lazy" />
+                // The whole poster always shows; a blurred copy fills any space around it.
+                <span key={m.id} className="poster">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="posterbg" src={mediaUrl(m.path)} alt="" aria-hidden="true" loading="lazy" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="posterfg" src={mediaUrl(m.path)} alt={`${e.title} poster`} loading="lazy" />
+                </span>
               ) : (
                 <video key={m.id} src={mediaUrl(m.path) + "#t=0.1"} preload="metadata" playsInline muted controls={full} aria-label={`${e.title} reel`} />
               )

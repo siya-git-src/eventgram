@@ -122,8 +122,15 @@ export function mediaUrl(path: string): string {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/${path}`;
 }
 
+/** Posters the sync copied from EventHub, as opposed to ones a club uploaded here. */
+export function isEventHubPoster(path: string): boolean {
+  return path.includes("/eventhub/");
+}
+
+/** A club's own poster replaces the one from EventHub. */
 export function sortedMedia(media: Media[] | null | undefined, kind?: Media["kind"]): Media[] {
-  return (media ?? []).filter((m) => !kind || m.kind === kind).sort((a, b) => a.position - b.position);
+  const own = (media ?? []).some((m) => m.kind === "poster" && !isEventHubPoster(m.path));
+  return (media ?? []).filter((m) => (!kind || m.kind === kind) && !(own && isEventHubPoster(m.path))).sort((a, b) => a.position - b.position);
 }
 
 export function sortEvents<T extends Pick<EventRow, "event_date" | "start_time">>(list: T[]): T[] {
