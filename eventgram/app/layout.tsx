@@ -14,7 +14,7 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Eventgram",
-  description: "Every VIT event in one feed. Filter by date, club and OD, watch the reels, register on EventHub.",
+  description: "Every VIT event in one feed. Filter by date, club and OD, save the ones you like, register on EventHub.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
   appleWebApp: { capable: true, title: "Eventgram" },

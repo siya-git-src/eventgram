@@ -11,17 +11,6 @@ const items = [
     icon: <path d="M4 5h16M4 12h16M4 19h10" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />,
   },
   {
-    href: "/reels",
-    label: "Reels",
-    match: (p: string) => p.startsWith("/reels"),
-    icon: (
-      <>
-        <rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" strokeWidth="2.2" />
-        <path d="M10 8.5v7l6-3.5z" fill="currentColor" />
-      </>
-    ),
-  },
-  {
     href: "/saved",
     label: "Saved",
     match: (p: string) => p.startsWith("/saved"),

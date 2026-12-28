@@ -1,12 +1,6 @@
-import Reels from "@/components/Reels";
-import { getUpcomingEvents } from "@/lib/queries";
-import { sortedMedia } from "@/lib/format";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function ReelsPage() {
-  const events = await getUpcomingEvents();
-  // One entry per reel, soonest events first.
-  const reels = events.flatMap((e) => sortedMedia(e.media, "reel").map((m) => ({ media: m, event: e })));
-  return <Reels reels={reels} />;
+/** The Reels tab is gone; old links go to the feed. */
+export default function ReelsPage() {
+  redirect("/");
 }

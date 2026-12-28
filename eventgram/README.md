@@ -6,7 +6,7 @@ Every VIT event in one feed. Events come in from EventHub automatically; clubs a
 
 | Who | How they get in | What they can do |
 | --- | --- | --- |
-| Students | No login | Browse the feed and reels, filter by date, OD, club and category, save events (kept on their phone), share events to WhatsApp/Telegram/Insta (with a preview picture), add events and registration deadlines to Google or Apple Calendar, tap Register |
+| Students | No login | Browse the feed, filter by date, OD, club and category, save events (kept on their phone), share events to WhatsApp/Telegram/Insta (with a preview picture), add events and registration deadlines to Google or Apple Calendar, tap Register |
 | A club | The username + password you create for it | On the **Clubs** tab: see only their own events; add OD yes/no + OD timings, event start and end, registration closing date, contact number and highlights; add events that aren't on EventHub |
 | You (owner) | Your email + password | Everything clubs can do for any event, plus **Clubs & sync**: create club logins, reset passwords, remove clubs, see sync status, Sync now |
 
@@ -75,11 +75,11 @@ npm run dev                  # http://localhost:3000
 
 - **Owner page says "EventHub didn't accept the username or password"**: the sync account's password changed. Update `EVENTHUB_PASSWORD` on Vercel and redeploy.
 - **"…no events I could read" or "…disappeared at once"**: EventHub probably changed its pages. The parser is in `lib/eventhub/parse.ts`.
-- **Uploads fail**: posters must be JPG/PNG/WebP up to 10 MB; reels MP4/MOV up to 50 MB (Supabase free plan limit).
+- **Uploads fail**: posters must be JPG/PNG/WebP up to 10 MB (Supabase free plan limit).
 
 ## Costs and limits
 
-- Supabase free plan: 1 GB storage, 5 GB downloads a month. Reels use the most; move to Pro ($25/month) once lots of clubs post videos.
+- Supabase free plan: 1 GB storage, 5 GB downloads a month.
 - Vercel free plan allows one cron run a day; the refresh-on-visit covers the rest.
 - The sync uses one VIT account in a way VIT hasn't officially approved. If Eventgram takes off, ask the Software Development Cell (who run EventHub) for an official feed.
 
@@ -89,7 +89,7 @@ npm run dev                  # http://localhost:3000
 app/
   page.tsx                  Feed: date strip, filters, refresh from EventHub when stale
   event/[id]/               Event page: posters/reels, OD details, "From the club", Register
-  reels/  saved/            Full-screen reels; saved events (stored on the phone)
+  saved/                    Saved events (stored on the phone)
   login/                    Club login (username + password)
   club/                     Club desk: list, edit event, add event
   owner/                    Clubs & sync (owner only) + server actions
