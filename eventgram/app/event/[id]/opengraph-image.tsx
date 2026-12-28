@@ -57,7 +57,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <div style={{ display: "flex", border: `4px solid ${c.sw.ink}`, borderRadius: 999, padding: "6px 20px", fontSize: 26, fontWeight: 800, letterSpacing: 2, textTransform: "uppercase" }}>
             {c.label}{club ? ` · ${club}` : ""}
           </div>
-          <div style={{ display: "flex", fontFamily: display, fontSize: 40 }}>event<span style={{ color: "#E0263C", marginLeft: 2 }}>gram</span></div>
+          <div style={{ display: "flex", fontFamily: display, fontSize: 40 }}>event<span style={{ color: "#4D0E12", marginLeft: 2 }}>gram</span></div>
         </div>
         <div style={{ display: "flex", flex: 1, gap: 36, marginTop: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "flex-end" }}>

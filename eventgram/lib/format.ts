@@ -2,10 +2,10 @@ import type { Category, EventFull, EventRow, Media } from "./types";
 
 export type Swatch = { bg: string; ink: string };
 
-/** The palette: butter, cherry, sky, cocoa, java (near-black) and a fest pink. */
+/** The palette: butter, sceptre red (cherry), sky, cocoa, java (near-black) and a fest pink. */
 export const SWATCH = {
   sky: { bg: "#8DB8F2", ink: "#231815" },
-  cherry: { bg: "#E0263C", ink: "#FFF9E2" },
+  cherry: { bg: "#4D0E12", ink: "#FFF9E2" },
   cocoa: { bg: "#6B3E2E", ink: "#FFF0B3" },
   butter: { bg: "#FFE57A", ink: "#231815" },
   java: { bg: "#231815", ink: "#FFF0B3" },
